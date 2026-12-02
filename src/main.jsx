@@ -194,8 +194,60 @@ function readTasks() {
 
 const statuses = ['All', 'Active', 'Completed'];
 
+function localDateKey(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function useToday() {
+  const [today, setToday] = useState(() => localDateKey(new Date()));
+
+  useEffect(() => {
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    const timeout = window.setTimeout(() => setToday(localDateKey(new Date())), midnight.getTime() - Date.now());
+    return () => window.clearTimeout(timeout);
+  }, [today]);
+
+  return today;
+}
+
+function DueDate({ value, today, done }) {
+  if (!value) return null;
+
+  const date = new Date(`${value}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const state = done ? '' : value === today ? 'today' : value < today ? 'overdue' : '';
+  const display = date.toLocaleDateString(undefined, {
+    month: 'short', day: 'numeric', ...(value.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+  });
+  return (
+    <time className={`task-due ${state}`} dateTime={value}>
+      {state === 'today' ? 'Today' : state === 'overdue' ? `Overdue · ${display}` : display}
+    </time>
+  );
+}
+
+function DueDateField({ value, onChange }) {
+  return (
+    <div className="due-date-field">
+      <label>
+        Due date
+        <input type="date" min="0001-01-01" max="9999-12-31" value={value}
+          onInput={event => onChange(event.currentTarget.value)} />
+      </label>
+      {value && <button type="button" className="task-action" aria-label="Clear due date" onClick={() => onChange('')}>
+        <X size={16} aria-hidden="true" />
+      </button>}
+    </div>
+  );
+}
+
 function TaskEditor({ task, onSave, onCancel }) {
   const [draft, setDraft] = useState(task.title);
+  const [dueDate, setDueDate] = useState(task.dueDate ?? '');
   const input = useRef(null);
 
   useLayoutEffect(() => {
@@ -207,14 +259,14 @@ function TaskEditor({ task, onSave, onCancel }) {
     <form className="task-editor" onSubmit={event => {
       event.preventDefault();
       const title = draft.trim();
-      if (title) onSave({ title });
+      if (title) onSave({ title, dueDate: dueDate || undefined });
     }} onKeyDown={event => {
       if (event.key === 'Escape') {
         event.preventDefault();
         onCancel();
       }
     }}>
-      <input ref={input} aria-label="Task title" maxLength={160}
+      <input className="task-editor-title" ref={input} aria-label="Task title" maxLength={160}
         value={draft} onChange={event => setDraft(event.target.value)} />
       <button type="submit" className="task-action" aria-label="Save task" disabled={!draft.trim()}>
         <Check size={18} aria-hidden="true" />
@@ -222,6 +274,7 @@ function TaskEditor({ task, onSave, onCancel }) {
       <button type="button" className="task-action" aria-label="Cancel editing" onClick={onCancel}>
         <X size={18} aria-hidden="true" />
       </button>
+      <DueDateField value={dueDate} onChange={setDueDate} />
     </form>
   );
 }
@@ -231,6 +284,8 @@ function App() {
   const [status, setStatus] = useState('All');
   const [selectedList, setSelectedList] = useState('All lists');
   const [title, setTitle] = useState('');
+  const [newDueDate, setNewDueDate] = useState('');
+  const [showDueDate, setShowDueDate] = useState(false);
   const [query, setQuery] = useState('');
   const [newList, setNewList] = useState(lists[0].name);
   const [storageError, setStorageError] = useState(false);
@@ -279,6 +334,7 @@ function App() {
   const progress = tasks.length ? completed / tasks.length : 0;
   const percent = Math.round(progress * 100);
   const date = new Date();
+  const today = useToday();
   const searchTerm = query.trim().toLocaleLowerCase();
   const visibleTasks = tasks.filter(task =>
     (selectedList === 'All lists' || task.list === selectedList) &&
@@ -295,8 +351,10 @@ function App() {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) return;
 
-    const task = { id: crypto.randomUUID(), title: trimmedTitle, list: newList, done: false };
+    const task = { id: crypto.randomUUID(), title: trimmedTitle, list: newList, done: false, dueDate: newDueDate || undefined };
     setTitle('');
+    setNewDueDate('');
+    setShowDueDate(false);
     titleInput.current.focus();
     animateUpdate(() => {
       setTasks(previous => [task, ...previous]);
@@ -405,12 +463,18 @@ function App() {
             </div>
 
             <form className="composer glass" onSubmit={addTask}>
-              <input ref={titleInput} aria-label="New task" placeholder="Add a new task…"
+              <input className="composer-title" ref={titleInput} aria-label="New task" placeholder="Add a new task…"
                 maxLength={160} value={title} onChange={event => setTitle(event.target.value)} />
+              <button className="task-action composer-date-button" type="button" aria-label="Set due date"
+                aria-expanded={showDueDate} title={newDueDate || 'Set due date'}
+                data-has-date={Boolean(newDueDate)} onClick={() => setShowDueDate(open => !open)}>
+                <CalendarDays size={17} aria-hidden="true" />
+              </button>
               <ListPicker value={newList} onChange={setNewList} />
               <button className="add-button" type="submit" aria-label="Add task" disabled={!title.trim()}>
                 <Plus size={22} aria-hidden="true" />
               </button>
+              {showDueDate && <DueDateField value={newDueDate} onChange={setNewDueDate} />}
             </form>
 
             <div className="task-search" role="search" aria-label="Tasks">
@@ -449,7 +513,10 @@ function App() {
                           <span className="checkbox" aria-hidden="true"><Check size={15} strokeWidth={2.7} /></span>
                           <span className="task-content">
                             <span className="task-title">{task.title}</span>
-                            <span className={`task-tag ${task.list.toLowerCase()}`}>{task.list}</span>
+                            <span className="task-details">
+                              <DueDate value={task.dueDate} today={today} done={task.done} />
+                              <span className={`task-tag ${task.list.toLowerCase()}`}>{task.list}</span>
+                            </span>
                           </span>
                         </label>
                         <div className="task-actions">
