@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, CircleCheck,
@@ -9,10 +10,26 @@ import './styles.css';
 const storageKey = 'daylight-todo-tasks';
 const themeKey = 'daylight-todo-theme';
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const lists = [
   { name: 'Personal', color: 'personal', icon: UserRound },
   { name: 'Work', color: 'work', icon: BriefcaseBusiness },
 ];
+
+function animateUpdate(update, type) {
+  if (reducedMotion.matches || !document.startViewTransition) {
+    update();
+    return;
+  }
+
+  // Commit React's update before the browser captures the new view.
+  const captureUpdate = () => flushSync(update);
+  if (type && CSS.supports('selector(:active-view-transition-type(task-list))')) {
+    document.startViewTransition({ update: captureUpdate, types: [type] });
+  } else {
+    document.startViewTransition(captureUpdate);
+  }
+}
 
 function readTheme() {
   try {
@@ -44,13 +61,17 @@ function ThemeToggle() {
   }, [theme, dark]);
 
   function toggleTheme() {
-    const next = dark ? 'light' : 'dark';
-    setPreference(next);
-    try {
-      localStorage.setItem(themeKey, next);
-    } catch {
-      // The theme can still change for the current visit.
+    function applyTheme() {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      setPreference(next);
+      try {
+        localStorage.setItem(themeKey, next);
+      } catch {
+        // The theme can still change for the current visit.
+      }
     }
+
+    animateUpdate(applyTheme);
   }
 
   const Icon = dark ? Sun : Moon;
@@ -193,7 +214,8 @@ function App() {
 
   const completed = tasks.filter(task => task.done).length;
   const remaining = tasks.length - completed;
-  const percent = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
+  const progress = tasks.length ? completed / tasks.length : 0;
+  const percent = Math.round(progress * 100);
   const date = new Date();
   const visibleTasks = tasks.filter(task =>
     (selectedList === 'All lists' || task.list === selectedList) &&
@@ -206,11 +228,19 @@ function App() {
     if (!trimmedTitle) return;
 
     const task = { id: crypto.randomUUID(), title: trimmedTitle, list: newList, done: false };
-    setTasks(previous => [task, ...previous]);
     setTitle('');
-    if (status === 'Completed') setStatus('All');
-    if (selectedList !== 'All lists' && selectedList !== newList) setSelectedList(newList);
     titleInput.current.focus();
+    animateUpdate(() => {
+      setTasks(previous => [task, ...previous]);
+      if (status === 'Completed') setStatus('All');
+      if (selectedList !== 'All lists' && selectedList !== newList) setSelectedList(newList);
+    }, 'task-list');
+  }
+
+  function deleteTask(id) {
+    animateUpdate(() => {
+      setTasks(previous => previous.filter(task => task.id !== id));
+    }, 'task-list');
   }
 
   function chooseList(name) {
@@ -263,7 +293,8 @@ function App() {
             {visibleTasks.length ? (
               <ul className="tasks">
                 {visibleTasks.map(task => (
-                  <li className={task.done ? 'task done' : 'task'} key={task.id}>
+                  <li className={task.done ? 'task done' : 'task'} key={task.id}
+                    style={{ '--task-transition-name': `task-${CSS.escape(task.id)}` }}>
                     <label className="task-label">
                       <input type="checkbox" checked={task.done}
                         onChange={() => setTasks(previous => previous.map(item =>
@@ -274,7 +305,7 @@ function App() {
                     </label>
                     <span className={`task-tag ${task.list.toLowerCase()}`}>{task.list}</span>
                     <button className="delete-button" type="button" aria-label={`Delete ${task.title}`}
-                      onClick={() => setTasks(previous => previous.filter(item => item.id !== task.id))}>
+                      onClick={() => deleteTask(task.id)}>
                       <Trash2 size={17} aria-hidden="true" />
                     </button>
                   </li>
@@ -293,7 +324,12 @@ function App() {
             <section className="progress panel" aria-labelledby="progress-heading">
               <h2 id="progress-heading">Progress</h2>
               <div className="progress-body">
-                <div className="progress-ring" style={{ '--progress': `${percent}%` }} aria-hidden="true">
+                <div className="progress-ring" aria-hidden="true">
+                  <svg viewBox="0 0 78 78" focusable="false">
+                    <circle className="progress-track" cx="39" cy="39" r="35.5" />
+                    <circle className="progress-fill" cx="39" cy="39" r="35.5" pathLength="100"
+                      strokeDashoffset={(1 - progress) * 100} opacity={progress > 0 ? 1 : 0} />
+                  </svg>
                   <span>{percent}%</span>
                 </div>
                 <div className="progress-copy" aria-live="polite">

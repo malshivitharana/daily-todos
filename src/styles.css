@@ -83,6 +83,36 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   transition: filter .16s;
 }
 .theme-toggle:hover { filter: brightness(1.13); }
+::view-transition { pointer-events: none; }
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: ease-in-out;
+}
+:root:active-view-transition-type(task-list) :is(.task, .empty) {
+  view-transition-name: var(--task-transition-name, task-empty);
+  view-transition-class: task-row;
+}
+:root:active-view-transition-type(task-list) .sidebar { view-transition-name: task-sidebar; }
+::view-transition-group(.task-row),
+::view-transition-group(task-sidebar) {
+  animation-duration: 220ms;
+  animation-timing-function: ease-out;
+}
+::view-transition-new(.task-row):only-child {
+  animation: 220ms ease-out both task-row-enter;
+}
+::view-transition-old(.task-row):only-child {
+  animation: 160ms ease-in both task-row-exit;
+}
+@keyframes task-row-enter {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes task-row-exit {
+  to { opacity: 0; transform: translateY(-8px); }
+}
 .intro { margin: 65px 0 30px; }
 h1, h2, p { margin: 0; }
 h1 { font-weight: 745; letter-spacing: -.075em; font-size: clamp(3.15rem, 6vw, 4.75rem); line-height: 1.02; }
@@ -275,13 +305,32 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 }
 .progress-body { display: flex; align-items: center; gap: 17px; margin-top: 21px; }
 .progress-ring {
+  --ring-track: #fff9;
+  --ring-fill: #625bdd;
+  position: relative;
   display: grid;
   flex: 0 0 78px;
   height: 78px;
   place-items: center;
   border-radius: 50%;
-  background: conic-gradient(#625bdd var(--progress), #fff9 0%);
   box-shadow: 0 3px 12px #4c44b72b;
+}
+.progress-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 7;
+}
+.progress-track { stroke: var(--ring-track); }
+.progress-fill {
+  stroke: var(--ring-fill);
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  transform-origin: center;
+  transform: rotate(-90deg);
+  transition: stroke-dashoffset 260ms ease-out, opacity 130ms ease-out;
 }
 .progress-ring span {
   display: grid;
@@ -412,7 +461,8 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
     linear-gradient(142deg, #363151, #2b3159 58%, #332c5a);
 }
 :where([data-theme="dark"]) .progress-ring {
-  background: conic-gradient(#b1aaff var(--progress), #a7a9e35e 0%);
+  --ring-track: #a7a9e35e;
+  --ring-fill: #b1aaff;
   box-shadow: 0 3px 12px #17132f66;
 }
 :where([data-theme="dark"]) .progress-ring span {
