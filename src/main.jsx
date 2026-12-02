@@ -1,16 +1,66 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, CircleCheck,
-  List, Plus, Sun, Trash2, UserRound,
+  List, Moon, Plus, Sun, Trash2, UserRound,
 } from 'lucide-react';
 import './styles.css';
 
 const storageKey = 'daylight-todo-tasks';
+const themeKey = 'daylight-todo-theme';
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 const lists = [
   { name: 'Personal', color: 'personal', icon: UserRound },
   { name: 'Work', color: 'work', icon: BriefcaseBusiness },
 ];
+
+function readTheme() {
+  try {
+    const saved = localStorage.getItem(themeKey);
+    return saved === 'dark' || saved === 'light' ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function ThemeToggle() {
+  const [preference, setPreference] = useState(readTheme);
+  const [systemDark, setSystemDark] = useState(() => systemTheme.matches);
+  const theme = preference ?? (systemDark ? 'dark' : 'light');
+  const dark = theme === 'dark';
+
+  useEffect(() => {
+    function updateSystemTheme() {
+      setSystemDark(systemTheme.matches);
+    }
+    systemTheme.addEventListener('change', updateSystemTheme);
+    updateSystemTheme();
+    return () => systemTheme.removeEventListener('change', updateSystemTheme);
+  }, []);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#111427' : '#eef1fb';
+  }, [theme, dark]);
+
+  function toggleTheme() {
+    const next = dark ? 'light' : 'dark';
+    setPreference(next);
+    try {
+      localStorage.setItem(themeKey, next);
+    } catch {
+      // The theme can still change for the current visit.
+    }
+  }
+
+  const Icon = dark ? Sun : Moon;
+  return (
+    <button className="theme-toggle glass" type="button" aria-label="Dark mode" aria-pressed={dark}
+      title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>
+      <Icon size={18} aria-hidden="true" />
+    </button>
+  );
+}
 
 function ListPicker({ value, onChange }) {
   const [open, setOpen] = useState(false);
@@ -172,10 +222,13 @@ function App() {
     <div className="app">
       <header className="masthead">
         <div className="wordmark"><span className="brand-icon"><Sun size={20} /></span>Daylight</div>
-        <time className="date glass">
-          <CalendarDays size={16} aria-hidden="true" />
-          {date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-        </time>
+        <div className="header-controls">
+          <time className="date glass">
+            <CalendarDays size={16} aria-hidden="true" />
+            {date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+          </time>
+          <ThemeToggle />
+        </div>
       </header>
 
       <main>
