@@ -236,6 +236,31 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 .add-button:disabled { opacity: .74; }
 .add-button:hover:not(:disabled) { filter: brightness(1.12); }
 
+.task-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  margin-top: 12px;
+  padding: 0 6px 0 12px;
+  border: 1px solid #8c94ca55;
+  border-radius: 13px;
+  background: #a29ced0c;
+  color: var(--muted);
+}
+.task-search:focus-within { border-color: var(--accent); }
+.task-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border: 0;
+  outline: none;
+  color: inherit;
+  background: transparent;
+}
+.task-search input::placeholder { color: inherit; }
+.task-search input::-webkit-search-cancel-button { appearance: none; }
+.task-search .task-action { height: 32px; }
 .tasks { list-style: none; margin: 14px 0 0; padding: 0; }
 .task { min-height: 63px; display: flex; align-items: center; gap: 10px; }
 .task + .task { border-top: 1px solid #8290bb26; }

@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, CircleCheck,
-  List, Moon, Pencil, Plus, Sun, Trash2, UserRound, X,
+  List, Moon, Pencil, Plus, Search, Sun, Trash2, UserRound, X,
 } from 'lucide-react';
 import './styles.css';
 
@@ -231,10 +231,12 @@ function App() {
   const [status, setStatus] = useState('All');
   const [selectedList, setSelectedList] = useState('All lists');
   const [title, setTitle] = useState('');
+  const [query, setQuery] = useState('');
   const [newList, setNewList] = useState(lists[0].name);
   const [storageError, setStorageError] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const titleInput = useRef(null);
+  const searchInput = useRef(null);
   const editReturn = useRef(null);
   const undoButton = useRef(null);
   const focusUndo = useRef(false);
@@ -277,9 +279,11 @@ function App() {
   const progress = tasks.length ? completed / tasks.length : 0;
   const percent = Math.round(progress * 100);
   const date = new Date();
+  const searchTerm = query.trim().toLocaleLowerCase();
   const visibleTasks = tasks.filter(task =>
     (selectedList === 'All lists' || task.list === selectedList) &&
-    (status === 'All' || task.done === (status === 'Completed'))
+    (status === 'All' || task.done === (status === 'Completed')) &&
+    task.title.toLocaleLowerCase().includes(searchTerm)
   );
 
   function setTasks(update) {
@@ -298,6 +302,7 @@ function App() {
       setTasks(previous => [task, ...previous]);
       if (status === 'Completed') setStatus('All');
       if (selectedList !== 'All lists' && selectedList !== newList) setSelectedList(newList);
+      if (!trimmedTitle.toLocaleLowerCase().includes(searchTerm)) setQuery('');
     }, 'task-list');
   }
 
@@ -352,6 +357,11 @@ function App() {
     if (name !== 'All lists') setNewList(name);
   }
 
+  function clearSearch() {
+    setQuery('');
+    searchInput.current.focus();
+  }
+
   return (
     <div className="app">
       <header className="masthead">
@@ -397,6 +407,25 @@ function App() {
               </button>
             </form>
 
+            <div className="task-search" role="search" aria-label="Tasks">
+              <Search size={17} aria-hidden="true" />
+              <input type="search" ref={searchInput} aria-label="Search tasks" placeholder="Search tasks…"
+                value={query} onChange={event => {
+                  setEditingId(null);
+                  setQuery(event.target.value);
+                }} onKeyDown={event => {
+                  if (event.key === 'Escape' && query) {
+                    event.preventDefault();
+                    clearSearch();
+                  }
+                }} />
+              {query && (
+                <button type="button" className="task-action" aria-label="Clear search" onClick={clearSearch}>
+                  <X size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
             {visibleTasks.length ? (
               <ul className="tasks">
                 {visibleTasks.map(task => (
@@ -432,7 +461,7 @@ function App() {
             ) : (
               <div className="empty">
                 <CircleCheck size={30} strokeWidth={1.5} aria-hidden="true" />
-                <p>{status === 'All' ? 'No tasks yet' : `No ${status.toLowerCase()} tasks`}</p>
+                <p>{searchTerm ? 'No matching tasks' : status === 'All' ? 'No tasks yet' : `No ${status.toLowerCase()} tasks`}</p>
               </div>
             )}
             {storageError && <p className="storage-error" role="status">Browser storage is unavailable. Tasks will reset when you reload.</p>}
