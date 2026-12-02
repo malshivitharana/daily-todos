@@ -227,7 +227,7 @@ function TaskEditor({ task, onSave, onCancel }) {
 }
 
 function App() {
-  const [tasks, setTasks] = useState(readTasks);
+  const [{ tasks, lastDeleted }, setTaskState] = useState(() => ({ tasks: readTasks(), lastDeleted: null }));
   const [status, setStatus] = useState('All');
   const [selectedList, setSelectedList] = useState('All lists');
   const [title, setTitle] = useState('');
@@ -236,6 +236,25 @@ function App() {
   const [editingId, setEditingId] = useState(null);
   const titleInput = useRef(null);
   const editReturn = useRef(null);
+  const undoButton = useRef(null);
+  const focusUndo = useRef(false);
+
+  useLayoutEffect(() => {
+    if (lastDeleted && focusUndo.current) {
+      undoButton.current?.focus();
+      focusUndo.current = false;
+    }
+  }, [lastDeleted]);
+
+  useEffect(() => {
+    if (!lastDeleted) return;
+    const timeout = window.setTimeout(() => {
+      if (document.activeElement === undoButton.current) titleInput.current.focus();
+      setTaskState(previous => previous.lastDeleted === lastDeleted
+        ? { ...previous, lastDeleted: null } : previous);
+    }, 10_000);
+    return () => window.clearTimeout(timeout);
+  }, [lastDeleted]);
 
   useLayoutEffect(() => {
     if (editingId === null && editReturn.current !== null) {
@@ -263,6 +282,10 @@ function App() {
     (status === 'All' || task.done === (status === 'Completed'))
   );
 
+  function setTasks(update) {
+    setTaskState(previous => ({ ...previous, tasks: update(previous.tasks) }));
+  }
+
   function addTask(event) {
     event.preventDefault();
     const trimmedTitle = title.trim();
@@ -278,9 +301,38 @@ function App() {
     }, 'task-list');
   }
 
-  function deleteTask(id) {
+  function deleteTask(id, byKeyboard) {
+    focusUndo.current = byKeyboard;
     animateUpdate(() => {
-      setTasks(previous => previous.filter(task => task.id !== id));
+      setTaskState(previous => {
+        const index = previous.tasks.findIndex(task => task.id === id);
+        if (index === -1) return previous;
+        return {
+          tasks: previous.tasks.filter(task => task.id !== id),
+          lastDeleted: {
+            task: previous.tasks[index],
+            index,
+            beforeId: previous.tasks[index - 1]?.id,
+            afterId: previous.tasks[index + 1]?.id,
+          },
+        };
+      });
+    }, 'task-list');
+  }
+
+  function undoDelete() {
+    if (document.activeElement === undoButton.current) titleInput.current.focus();
+    animateUpdate(() => {
+      setTaskState(previous => {
+        if (!lastDeleted || previous.lastDeleted !== lastDeleted) return previous;
+        const { task, index, beforeId, afterId } = lastDeleted;
+        const restored = [...previous.tasks];
+        const nextIndex = restored.findIndex(item => item.id === afterId);
+        const previousIndex = restored.findIndex(item => item.id === beforeId);
+        const insertionIndex = nextIndex >= 0 ? nextIndex : previousIndex >= 0 ? previousIndex + 1 : index;
+        restored.splice(insertionIndex, 0, task);
+        return { tasks: restored, lastDeleted: null };
+      });
     }, 'task-list');
   }
 
@@ -368,7 +420,7 @@ function App() {
                             <Pencil size={16} aria-hidden="true" />
                           </button>
                           <button className="task-action delete-button" type="button" aria-label={`Delete ${task.title}`}
-                            onClick={() => deleteTask(task.id)}>
+                            onClick={event => deleteTask(task.id, event.detail === 0)}>
                             <Trash2 size={17} aria-hidden="true" />
                           </button>
                         </div>
@@ -419,6 +471,12 @@ function App() {
           </aside>
         </div>
       </main>
+      {lastDeleted && (
+        <div className="undo-toast glass">
+          <span role="status" key={lastDeleted.task.id}>Task deleted</span>
+          <button ref={undoButton} type="button" onClick={undoDelete}>Undo</button>
+        </div>
+      )}
     </div>
   );
 }

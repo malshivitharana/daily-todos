@@ -315,6 +315,28 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 }
 .empty svg { color: #6c67d4; }
 .storage-error { margin: 14px 0 5px; color: #81354f; font-size: 14px; }
+.undo-toast {
+  position: fixed;
+  z-index: 2;
+  right: max(16px, calc((100vw - 1080px) / 2));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 8px 8px 15px;
+  border-radius: 16px;
+  font-weight: 620;
+}
+.undo-toast button {
+  min-height: 36px;
+  padding: 4px 13px;
+  border: 0;
+  border-radius: 10px;
+  background: #a29ced35;
+  color: var(--accent);
+  font-weight: 680;
+}
+.undo-toast button:hover { background: #a29ced55; }
 
 .sidebar { display: grid; gap: 20px; }
 .progress {
