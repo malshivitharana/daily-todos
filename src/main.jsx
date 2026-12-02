@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, CircleCheck,
-  List, Moon, Plus, Sun, Trash2, UserRound,
+  List, Moon, Pencil, Plus, Sun, Trash2, UserRound, X,
 } from 'lucide-react';
 import './styles.css';
 
@@ -194,6 +194,38 @@ function readTasks() {
 
 const statuses = ['All', 'Active', 'Completed'];
 
+function TaskEditor({ task, onSave, onCancel }) {
+  const [draft, setDraft] = useState(task.title);
+  const input = useRef(null);
+
+  useLayoutEffect(() => {
+    input.current.focus();
+    input.current.select();
+  }, []);
+
+  return (
+    <form className="task-editor" onSubmit={event => {
+      event.preventDefault();
+      const title = draft.trim();
+      if (title) onSave({ title });
+    }} onKeyDown={event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCancel();
+      }
+    }}>
+      <input ref={input} aria-label="Task title" maxLength={160}
+        value={draft} onChange={event => setDraft(event.target.value)} />
+      <button type="submit" className="task-action" aria-label="Save task" disabled={!draft.trim()}>
+        <Check size={18} aria-hidden="true" />
+      </button>
+      <button type="button" className="task-action" aria-label="Cancel editing" onClick={onCancel}>
+        <X size={18} aria-hidden="true" />
+      </button>
+    </form>
+  );
+}
+
 function App() {
   const [tasks, setTasks] = useState(readTasks);
   const [status, setStatus] = useState('All');
@@ -201,7 +233,16 @@ function App() {
   const [title, setTitle] = useState('');
   const [newList, setNewList] = useState(lists[0].name);
   const [storageError, setStorageError] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const titleInput = useRef(null);
+  const editReturn = useRef(null);
+
+  useLayoutEffect(() => {
+    if (editingId === null && editReturn.current !== null) {
+      (document.getElementById(`edit-task-${editReturn.current}`) ?? titleInput.current).focus();
+      editReturn.current = null;
+    }
+  }, [editingId]);
 
   useEffect(() => {
     try {
@@ -243,7 +284,18 @@ function App() {
     }, 'task-list');
   }
 
+  function updateTask(id, changes) {
+    setTasks(previous => previous.map(task => task.id === id ? { ...task, ...changes } : task));
+  }
+
+  function finishEditing(id, changes) {
+    if (changes) updateTask(id, changes);
+    editReturn.current = id;
+    setEditingId(null);
+  }
+
   function chooseList(name) {
+    setEditingId(null);
     setSelectedList(name);
     if (name !== 'All lists') setNewList(name);
   }
@@ -276,7 +328,10 @@ function App() {
               <div className="segments glass" role="group" aria-label="Filter by status">
                 {statuses.map(option => (
                   <button key={option} type="button" aria-pressed={status === option}
-                    onClick={() => setStatus(option)}>{option}</button>
+                    onClick={() => {
+                      setEditingId(null);
+                      setStatus(option);
+                    }}>{option}</button>
                 ))}
               </div>
             </div>
@@ -295,19 +350,30 @@ function App() {
                 {visibleTasks.map(task => (
                   <li className={task.done ? 'task done' : 'task'} key={task.id}
                     style={{ '--task-transition-name': `task-${CSS.escape(task.id)}` }}>
-                    <label className="task-label">
-                      <input type="checkbox" checked={task.done}
-                        onChange={() => setTasks(previous => previous.map(item =>
-                          item.id === task.id ? { ...item, done: !item.done } : item
-                        ))} />
-                      <span className="checkbox" aria-hidden="true"><Check size={15} strokeWidth={2.7} /></span>
-                      <span className="task-title">{task.title}</span>
-                    </label>
-                    <span className={`task-tag ${task.list.toLowerCase()}`}>{task.list}</span>
-                    <button className="delete-button" type="button" aria-label={`Delete ${task.title}`}
-                      onClick={() => deleteTask(task.id)}>
-                      <Trash2 size={17} aria-hidden="true" />
-                    </button>
+                    {editingId === task.id ? (
+                      <TaskEditor task={task} onSave={changes => finishEditing(task.id, changes)}
+                        onCancel={() => finishEditing(task.id)} />
+                    ) : (
+                      <>
+                        <label className="task-label">
+                          <input type="checkbox" checked={task.done}
+                            onChange={event => updateTask(task.id, { done: event.target.checked })} />
+                          <span className="checkbox" aria-hidden="true"><Check size={15} strokeWidth={2.7} /></span>
+                          <span className="task-title">{task.title}</span>
+                        </label>
+                        <span className={`task-tag ${task.list.toLowerCase()}`}>{task.list}</span>
+                        <div className="task-actions">
+                          <button className="task-action" type="button" id={`edit-task-${task.id}`}
+                            aria-label={`Edit ${task.title}`} onClick={() => setEditingId(task.id)}>
+                            <Pencil size={16} aria-hidden="true" />
+                          </button>
+                          <button className="task-action delete-button" type="button" aria-label={`Delete ${task.title}`}
+                            onClick={() => deleteTask(task.id)}>
+                            <Trash2 size={17} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
