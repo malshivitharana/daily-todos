@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, CircleCheck,
-  List, Monitor, Moon, Pencil, Pin, Plus, Search, Sun, Trash2, UserRound, X,
+  ChevronLeft, ChevronRight, List, Monitor, Moon, Pencil, Pin, Plus, Search,
+  Sun, Trash2, UserRound, X,
 } from 'lucide-react';
 import './styles.css';
 
@@ -238,17 +239,104 @@ function DueDate({ value, today, done }) {
   );
 }
 
+function CalendarPicker({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [month, setMonth] = useState(() => {
+    const base = value ? new Date(value + 'T12:00:00') : new Date();
+    return new Date(base.getFullYear(), base.getMonth(), 1);
+  });
+  const root = useRef(null);
+  const trigger = useRef(null);
+  const calendarId = useId();
+  const today = localDateKey(new Date());
+  const monthLabel = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const firstWeekday = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells = Array.from({ length: Math.ceil((firstWeekday + daysInMonth) / 7) * 7 });
+
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event) {
+      if (!root.current.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [open]);
+
+  function chooseDate(day) {
+    const next = new Date(month.getFullYear(), month.getMonth(), day);
+    onChange(localDateKey(next));
+    setOpen(false);
+    trigger.current.focus();
+  }
+
+  function moveMonth(offset) {
+    setMonth(current => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+  }
+
+  function chooseToday() {
+    const next = new Date();
+    setMonth(new Date(next.getFullYear(), next.getMonth(), 1));
+    onChange(localDateKey(next));
+    setOpen(false);
+    trigger.current.focus();
+  }
+
+  return (
+    <div className="calendar-picker" ref={root}>
+      <button className="date-trigger" ref={trigger} type="button" aria-label="Due date"
+        aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? calendarId : undefined}
+        onClick={() => setOpen(previous => !previous)}>
+        <CalendarDays size={16} aria-hidden="true" />
+        <span>{value ? new Date(value + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Due date'}</span>
+      </button>
+      {open && (
+        <div className="calendar-popover glass" id={calendarId} role="dialog" aria-label="Choose due date">
+          <div className="calendar-header">
+            <button type="button" className="calendar-nav" aria-label="Previous month" onClick={() => moveMonth(-1)}>
+              <ChevronLeft size={17} aria-hidden="true" />
+            </button>
+            <strong>{monthLabel}</strong>
+            <button type="button" className="calendar-nav" aria-label="Next month" onClick={() => moveMonth(1)}>
+              <ChevronRight size={17} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="calendar-weekdays" aria-hidden="true">
+            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <span key={day + index}>{day}</span>)}
+          </div>
+          <div className="calendar-grid" role="grid" aria-label={monthLabel}>
+            {cells.map((_, index) => {
+              const day = index - firstWeekday + 1;
+              if (day < 1 || day > daysInMonth) return <span className="calendar-empty" key={'empty-' + index} />;
+              const date = new Date(month.getFullYear(), month.getMonth(), day);
+              const key = localDateKey(date);
+              return (
+                <button type="button" role="gridcell" className="calendar-day" key={key}
+                  aria-label={date.toLocaleDateString(undefined, { dateStyle: 'full' })}
+                  aria-selected={key === value} data-today={key === today} onClick={() => chooseDate(day)}>
+                  {day}
+                </button>
+              );
+            })}
+          </div>
+          <div className="calendar-footer">
+            <button type="button" onClick={chooseToday}>Today</button>
+            {value && <button type="button" onClick={() => {
+              onChange('');
+              setOpen(false);
+              trigger.current.focus();
+            }}>Clear</button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DueDateField({ value, onChange }) {
   return (
     <div className="due-date-field">
-      <label>
-        Due date
-        <input type="date" min="0001-01-01" max="9999-12-31" value={value}
-          onInput={event => onChange(event.currentTarget.value)} />
-      </label>
-      {value && <button type="button" className="task-action" aria-label="Clear due date" onClick={() => onChange('')}>
-        <X size={16} aria-hidden="true" />
-      </button>}
+      <CalendarPicker value={value} onChange={onChange} />
     </div>
   );
 }
