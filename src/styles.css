@@ -105,6 +105,8 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 .segments button:hover:not([aria-pressed="true"]) { background: #fff7; }
 
 .composer {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -127,18 +129,55 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 }
 .composer input::placeholder { color: #636d8d; }
 .category-select { position: relative; display: flex; align-items: center; }
-.category-select select {
-  appearance: none;
+.category-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 92px;
   min-height: 35px;
-  padding: 4px 26px 4px 11px;
-  border: none;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid #f7f7ff;
   border-radius: 10px;
-  background: #e9ecfa;
+  background: linear-gradient(150deg, #f2f2ff, #e2e5fa);
+  box-shadow: inset 0 1px 1px #fff, 0 2px 5px #41487615;
   font-size: 14px;
   font-weight: 620;
-  cursor: pointer;
 }
-.category-select svg { position: absolute; right: 8px; pointer-events: none; }
+.category-trigger svg { color: #565ca2; transition: transform .16s; }
+.category-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.category-menu {
+  position: absolute;
+  inset: calc(100% + 8px) 0 auto auto;
+  display: grid;
+  gap: 3px;
+  min-width: 158px;
+  padding: 5px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fafafff7, #eeebfff2);
+  box-shadow: inset 0 1px 1px #fff, 0 10px 26px #41487638;
+}
+.category-option {
+  display: grid;
+  grid-template-columns: 27px 1fr 15px;
+  align-items: center;
+  gap: 8px;
+  min-height: 39px;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 620;
+}
+.category-option[aria-checked="true"] { color: #3e3a9c; }
+.category-option:hover, .category-option:focus-visible {
+  border-color: #fff;
+  background: #fff9;
+}
+.category-option:focus-visible { outline-offset: -2px; }
+.category-option .list-icon { width: 27px; height: 27px; border-radius: 8px; }
 .add-button {
   flex: 0 0 42px;
   height: 42px;

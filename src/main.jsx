@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, CircleCheck,
@@ -11,6 +11,92 @@ const lists = [
   { name: 'Personal', color: 'personal', icon: UserRound },
   { name: 'Work', color: 'work', icon: BriefcaseBusiness },
 ];
+
+function ListPicker({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  const trigger = useRef(null);
+  const menu = useRef(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    menu.current.querySelector('[aria-checked="true"]').focus();
+
+    function dismissOutside(event) {
+      if (!root.current.contains(event.target)) setOpen(false);
+    }
+
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [open]);
+
+  function closeAndFocus() {
+    setOpen(false);
+    trigger.current.focus();
+  }
+
+  function navigateMenu(event) {
+    if (event.key === 'Tab') {
+      closeAndFocus();
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeAndFocus();
+      return;
+    }
+
+    const options = Array.from(menu.current.children);
+    const index = options.indexOf(event.target);
+    const last = options.length - 1;
+    const destinations = {
+      ArrowDown: index === last ? 0 : index + 1,
+      ArrowUp: index <= 0 ? last : index - 1,
+      Home: 0,
+      End: last,
+    };
+    if (!Object.hasOwn(destinations, event.key)) return;
+    event.preventDefault();
+    options[destinations[event.key]].focus();
+  }
+
+  return (
+    <div className="category-select" ref={root} onMouseDown={event => {
+      if (open) event.preventDefault();
+    }} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
+      <button className="category-trigger" ref={trigger} type="button"
+        aria-label={`New task list: ${value}`} aria-haspopup="menu" aria-expanded={open}
+        aria-controls={open ? menuId : undefined} onClick={() => setOpen(previous => !previous)}
+        onKeyDown={event => {
+          if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}>
+        {value}<ChevronDown size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="category-menu glass" id={menuId} ref={menu} role="menu"
+          aria-label="New task list" onKeyDown={navigateMenu}>
+          {lists.map(({ name, color, icon: Icon }) => (
+            <button className="category-option" key={name} type="button" role="menuitemradio"
+              aria-checked={value === name} tabIndex={-1} onClick={() => {
+                onChange(name);
+                closeAndFocus();
+              }}>
+              <span className={`list-icon ${color}`}><Icon size={15} aria-hidden="true" /></span>
+              <span>{name}</span>
+              {value === name && <Check size={15} aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const sampleTasks = [
   { id: 'sample-1', title: 'Plan the week', list: 'Personal', done: false },
@@ -115,12 +201,7 @@ function App() {
             <form className="composer glass" onSubmit={addTask}>
               <input ref={titleInput} aria-label="New task" placeholder="Add a new task…"
                 maxLength={160} value={title} onChange={event => setTitle(event.target.value)} />
-              <div className="category-select">
-                <select aria-label="New task list" value={newList} onChange={event => setNewList(event.target.value)}>
-                  {lists.map(list => <option key={list.name}>{list.name}</option>)}
-                </select>
-                <ChevronDown size={14} aria-hidden="true" />
-              </div>
+              <ListPicker value={newList} onChange={setNewList} />
               <button className="add-button" type="submit" aria-label="Add task" disabled={!title.trim()}>
                 <Plus size={22} aria-hidden="true" />
               </button>
