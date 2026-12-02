@@ -1,0 +1,190 @@
+import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  BriefcaseBusiness, CalendarDays, Check, ChevronDown, CircleCheck,
+  List, Plus, Sun, Trash2, UserRound,
+} from 'lucide-react';
+import './styles.css';
+
+const storageKey = 'daylight-todo-tasks';
+const lists = [
+  { name: 'Personal', color: 'personal', icon: UserRound },
+  { name: 'Work', color: 'work', icon: BriefcaseBusiness },
+];
+
+const sampleTasks = [
+  { id: 'sample-1', title: 'Plan the week', list: 'Personal', done: false },
+  { id: 'sample-2', title: 'Reply to emails', list: 'Work', done: false },
+  { id: 'sample-3', title: 'Pick up groceries', list: 'Personal', done: false },
+  { id: 'sample-4', title: 'Review project notes', list: 'Work', done: true },
+  { id: 'sample-5', title: 'Water the plants', list: 'Personal', done: true },
+];
+
+function readTasks() {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved === null) return sampleTasks;
+    const parsed = JSON.parse(saved);
+    if (Array.isArray(parsed) && parsed.every(task =>
+      task && typeof task.id === 'string' && typeof task.title === 'string' &&
+      typeof task.done === 'boolean' && lists.some(list => list.name === task.list)
+    )) return parsed;
+  } catch {
+    // The list remains usable when browser storage is unavailable.
+  }
+  return sampleTasks;
+}
+
+const statuses = ['All', 'Active', 'Completed'];
+
+function App() {
+  const [tasks, setTasks] = useState(readTasks);
+  const [status, setStatus] = useState('All');
+  const [selectedList, setSelectedList] = useState('All lists');
+  const [title, setTitle] = useState('');
+  const [newList, setNewList] = useState(lists[0].name);
+  const [storageError, setStorageError] = useState(false);
+  const titleInput = useRef(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(tasks));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }, [tasks]);
+
+  const completed = tasks.filter(task => task.done).length;
+  const remaining = tasks.length - completed;
+  const percent = tasks.length ? Math.round(completed / tasks.length * 100) : 0;
+  const date = new Date();
+  const visibleTasks = tasks.filter(task =>
+    (selectedList === 'All lists' || task.list === selectedList) &&
+    (status === 'All' || task.done === (status === 'Completed'))
+  );
+
+  function addTask(event) {
+    event.preventDefault();
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) return;
+
+    const task = { id: crypto.randomUUID(), title: trimmedTitle, list: newList, done: false };
+    setTasks(previous => [task, ...previous]);
+    setTitle('');
+    if (status === 'Completed') setStatus('All');
+    if (selectedList !== 'All lists' && selectedList !== newList) setSelectedList(newList);
+    titleInput.current.focus();
+  }
+
+  function chooseList(name) {
+    setSelectedList(name);
+    if (name !== 'All lists') setNewList(name);
+  }
+
+  return (
+    <div className="app">
+      <header className="masthead">
+        <div className="wordmark"><span className="brand-icon"><Sun size={20} /></span>Daylight</div>
+        <time className="date glass">
+          <CalendarDays size={16} aria-hidden="true" />
+          {date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+        </time>
+      </header>
+
+      <main>
+        <div className="intro">
+          <h1>My tasks</h1>
+          <p aria-live="polite">
+            {remaining ? `${remaining} ${remaining === 1 ? 'task' : 'tasks'} left to do` : 'You’re all caught up'}
+          </p>
+        </div>
+
+        <div className="dashboard">
+          <section className="task-panel panel" aria-labelledby="task-heading">
+            <div className="panel-heading">
+              <h2 id="task-heading">{selectedList === 'All lists' ? 'Task list' : selectedList}</h2>
+              <div className="segments glass" role="group" aria-label="Filter by status">
+                {statuses.map(option => (
+                  <button key={option} type="button" aria-pressed={status === option}
+                    onClick={() => setStatus(option)}>{option}</button>
+                ))}
+              </div>
+            </div>
+
+            <form className="composer glass" onSubmit={addTask}>
+              <input ref={titleInput} aria-label="New task" placeholder="Add a new task…"
+                maxLength={160} value={title} onChange={event => setTitle(event.target.value)} />
+              <div className="category-select">
+                <select aria-label="New task list" value={newList} onChange={event => setNewList(event.target.value)}>
+                  {lists.map(list => <option key={list.name}>{list.name}</option>)}
+                </select>
+                <ChevronDown size={14} aria-hidden="true" />
+              </div>
+              <button className="add-button" type="submit" aria-label="Add task" disabled={!title.trim()}>
+                <Plus size={22} aria-hidden="true" />
+              </button>
+            </form>
+
+            {visibleTasks.length ? (
+              <ul className="tasks">
+                {visibleTasks.map(task => (
+                  <li className={task.done ? 'task done' : 'task'} key={task.id}>
+                    <label className="task-label">
+                      <input type="checkbox" checked={task.done}
+                        onChange={() => setTasks(previous => previous.map(item =>
+                          item.id === task.id ? { ...item, done: !item.done } : item
+                        ))} />
+                      <span className="checkbox" aria-hidden="true"><Check size={15} strokeWidth={2.7} /></span>
+                      <span className="task-title">{task.title}</span>
+                    </label>
+                    <span className={`task-tag ${task.list.toLowerCase()}`}>{task.list}</span>
+                    <button className="delete-button" type="button" aria-label={`Delete ${task.title}`}
+                      onClick={() => setTasks(previous => previous.filter(item => item.id !== task.id))}>
+                      <Trash2 size={17} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="empty">
+                <CircleCheck size={30} strokeWidth={1.5} aria-hidden="true" />
+                <p>{status === 'All' ? 'No tasks yet' : `No ${status.toLowerCase()} tasks`}</p>
+              </div>
+            )}
+            {storageError && <p className="storage-error" role="status">Browser storage is unavailable. Tasks will reset when you reload.</p>}
+          </section>
+
+          <aside className="sidebar">
+            <section className="progress panel" aria-labelledby="progress-heading">
+              <h2 id="progress-heading">Progress</h2>
+              <div className="progress-body">
+                <div className="progress-ring" style={{ '--progress': `${percent}%` }} aria-hidden="true">
+                  <span>{percent}%</span>
+                </div>
+                <div className="progress-copy" aria-live="polite">
+                  <strong>{completed} of {tasks.length}</strong>
+                  <span>tasks completed</span>
+                </div>
+              </div>
+            </section>
+
+            <nav className="lists panel" aria-labelledby="lists-heading">
+              <h2 id="lists-heading">Lists</h2>
+              {[{ name: 'All lists', color: 'all', icon: List }, ...lists].map(({ name, color, icon: Icon }) => (
+                <button className="list-button" key={name} type="button" aria-pressed={selectedList === name}
+                  onClick={() => chooseList(name)}>
+                  <span className={`list-icon ${color}`}><Icon size={17} aria-hidden="true" /></span>
+                  <span>{name}</span>
+                  <span className="list-count">{name === 'All lists' ? tasks.length : tasks.filter(task => task.list === name).length}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+createRoot(document.getElementById('root')).render(<App />);
