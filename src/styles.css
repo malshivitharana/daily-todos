@@ -172,7 +172,8 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
   outline: none;
 }
 .composer-title::placeholder { color: #636d8d; }
-.category-select { position: relative; display: flex; align-items: center; }
+.option-picker { position: relative; display: flex; align-items: center; }
+.appearance-picker { z-index: 3; }
 .category-trigger {
   display: inline-flex;
   align-items: center;
@@ -190,7 +191,7 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 }
 .category-trigger svg { color: #565ca2; transition: transform .16s; }
 .category-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
-.category-menu {
+.picker-menu {
   position: absolute;
   inset: calc(100% + 8px) 0 auto auto;
   display: grid;
@@ -201,7 +202,7 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
   background: linear-gradient(145deg, #fafafff7, #eeebfff2);
   box-shadow: inset 0 1px 1px #fff, 0 10px 26px #41487638;
 }
-.category-option {
+.picker-option {
   display: grid;
   grid-template-columns: 27px 1fr 15px;
   align-items: center;
@@ -215,13 +216,13 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
   font-size: 14px;
   font-weight: 620;
 }
-.category-option[aria-checked="true"] { color: #3e3a9c; }
-.category-option:hover, .category-option:focus-visible {
+.picker-option[aria-checked="true"] { color: #3e3a9c; }
+.picker-option:hover, .picker-option:focus-visible {
   border-color: #fff;
   background: #fff9;
 }
-.category-option:focus-visible { outline-offset: -2px; }
-.category-option .list-icon { width: 27px; height: 27px; border-radius: 8px; }
+.picker-option:focus-visible { outline-offset: -2px; }
+.picker-option .list-icon { width: 27px; height: 27px; border-radius: 8px; }
 .add-button {
   flex: 0 0 42px;
   height: 42px;
@@ -518,7 +519,7 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 :where([data-theme="dark"]) .theme-toggle,
 :where([data-theme="dark"]) .category-trigger svg,
 :where([data-theme="dark"]) .empty svg,
-:where([data-theme="dark"]) .category-option[aria-checked="true"] { color: #ccc8ff; }
+:where([data-theme="dark"]) .picker-option[aria-checked="true"] { color: #ccc8ff; }
 :where([data-theme="dark"]) .panel {
   border-color: var(--dark-edge);
   background: #202541df;
@@ -534,8 +535,8 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 }
 :where([data-theme="dark"]) .segments button:hover:not([aria-pressed="true"]),
 :where([data-theme="dark"]) .list-button:hover:not([aria-pressed="true"]),
-:where([data-theme="dark"]) .category-option:hover,
-:where([data-theme="dark"]) .category-option:focus-visible {
+:where([data-theme="dark"]) .picker-option:hover,
+:where([data-theme="dark"]) .picker-option:focus-visible {
   border-color: var(--dark-edge);
   background: var(--dark-selection);
 }
@@ -547,7 +548,7 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
   background: linear-gradient(150deg, #414775, #30365d);
   box-shadow: inset 0 1px 1px var(--dark-highlight), 0 2px 5px #0b0d2545;
 }
-:where([data-theme="dark"]) .category-menu {
+:where([data-theme="dark"]) .picker-menu {
   background: linear-gradient(145deg, #303658f5, #262947f5);
   box-shadow: inset 0 1px 1px var(--dark-highlight), 0 10px 26px #080a1b88;
 }

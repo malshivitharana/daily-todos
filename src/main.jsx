@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, CircleCheck,
-  List, Moon, Pencil, Pin, Plus, Search, Sun, Trash2, UserRound, X,
+  List, Monitor, Moon, Pencil, Pin, Plus, Search, Sun, Trash2, UserRound, X,
 } from 'lucide-react';
 import './styles.css';
 
@@ -14,6 +14,11 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const lists = [
   { name: 'Personal', color: 'personal', icon: UserRound },
   { name: 'Work', color: 'work', icon: BriefcaseBusiness },
+];
+const themeOptions = [
+  { name: 'System', color: 'all', icon: Monitor },
+  { name: 'Light', color: 'personal', icon: Sun },
+  { name: 'Dark', color: 'work', icon: Moon },
 ];
 
 function animateUpdate(update, type) {
@@ -34,16 +39,17 @@ function animateUpdate(update, type) {
 function readTheme() {
   try {
     const saved = localStorage.getItem(themeKey);
-    return saved === 'dark' || saved === 'light' ? saved : null;
+    return saved === 'dark' || saved === 'light' ? saved : 'system';
   } catch {
-    return null;
+    return 'system';
   }
 }
 
-function ThemeToggle() {
+function ThemePicker() {
   const [preference, setPreference] = useState(readTheme);
   const [systemDark, setSystemDark] = useState(() => systemTheme.matches);
-  const theme = preference ?? (systemDark ? 'dark' : 'light');
+  const system = systemDark ? 'dark' : 'light';
+  const theme = preference === 'system' ? system : preference;
   const dark = theme === 'dark';
 
   useEffect(() => {
@@ -60,9 +66,11 @@ function ThemeToggle() {
     document.querySelector('meta[name="theme-color"]').content = dark ? '#111427' : '#eef1fb';
   }, [theme, dark]);
 
-  function toggleTheme() {
+  function selectTheme(name) {
+    const next = name.toLowerCase();
+    const nextTheme = next === 'system' ? system : next;
+
     function applyTheme() {
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       setPreference(next);
       try {
         localStorage.setItem(themeKey, next);
@@ -71,19 +79,18 @@ function ThemeToggle() {
       }
     }
 
-    animateUpdate(applyTheme);
+    if (nextTheme === theme) applyTheme();
+    else animateUpdate(applyTheme);
   }
 
-  const Icon = dark ? Sun : Moon;
+  const option = themeOptions.find(item => item.name.toLowerCase() === preference);
   return (
-    <button className="theme-toggle glass" type="button" aria-label="Dark mode" aria-pressed={dark}
-      title={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleTheme}>
-      <Icon size={18} aria-hidden="true" />
-    </button>
+    <OptionPicker value={option.name} onChange={selectTheme} label="Appearance"
+      options={themeOptions} icon={option.icon} />
   );
 }
 
-function ListPicker({ value, onChange }) {
+function OptionPicker({ value, onChange, label, options, icon: TriggerIcon }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
@@ -118,9 +125,9 @@ function ListPicker({ value, onChange }) {
       return;
     }
 
-    const options = Array.from(menu.current.children);
-    const index = options.indexOf(event.target);
-    const last = options.length - 1;
+    const buttons = Array.from(menu.current.children);
+    const index = buttons.indexOf(event.target);
+    const last = buttons.length - 1;
     const destinations = {
       ArrowDown: index === last ? 0 : index + 1,
       ArrowUp: index <= 0 ? last : index - 1,
@@ -129,17 +136,18 @@ function ListPicker({ value, onChange }) {
     };
     if (!Object.hasOwn(destinations, event.key)) return;
     event.preventDefault();
-    options[destinations[event.key]].focus();
+    buttons[destinations[event.key]].focus();
   }
 
   return (
-    <div className="category-select" ref={root} onMouseDown={event => {
+    <div className={TriggerIcon ? 'option-picker appearance-picker' : 'option-picker'} ref={root} onMouseDown={event => {
       if (open) event.preventDefault();
     }} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }}>
-      <button className="category-trigger" ref={trigger} type="button"
-        aria-label={`New task list: ${value}`} aria-haspopup="menu" aria-expanded={open}
+      <button className={TriggerIcon ? 'theme-toggle glass' : 'category-trigger'} ref={trigger} type="button"
+        aria-label={`${label}: ${value}`} aria-haspopup="menu" aria-expanded={open}
+        title={TriggerIcon ? label : undefined}
         aria-controls={open ? menuId : undefined} onClick={() => setOpen(previous => !previous)}
         onKeyDown={event => {
           if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
@@ -147,13 +155,13 @@ function ListPicker({ value, onChange }) {
             setOpen(true);
           }
         }}>
-        {value}<ChevronDown size={14} aria-hidden="true" />
+        {TriggerIcon ? <TriggerIcon size={18} aria-hidden="true" /> : <>{value}<ChevronDown size={14} aria-hidden="true" /></>}
       </button>
       {open && (
-        <div className="category-menu glass" id={menuId} ref={menu} role="menu"
-          aria-label="New task list" onKeyDown={navigateMenu}>
-          {lists.map(({ name, color, icon: Icon }) => (
-            <button className="category-option" key={name} type="button" role="menuitemradio"
+        <div className="picker-menu glass" id={menuId} ref={menu} role="menu"
+          aria-label={label} onKeyDown={navigateMenu}>
+          {options.map(({ name, color, icon: Icon }) => (
+            <button className="picker-option" key={name} type="button" role="menuitemradio"
               aria-checked={value === name} tabIndex={-1} onClick={() => {
                 onChange(name);
                 closeAndFocus();
@@ -435,7 +443,7 @@ function App() {
             <CalendarDays size={16} aria-hidden="true" />
             {date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
           </time>
-          <ThemeToggle />
+          <ThemePicker />
         </div>
       </header>
 
@@ -470,7 +478,7 @@ function App() {
                 data-has-date={Boolean(newDueDate)} onClick={() => setShowDueDate(open => !open)}>
                 <CalendarDays size={17} aria-hidden="true" />
               </button>
-              <ListPicker value={newList} onChange={setNewList} />
+              <OptionPicker value={newList} onChange={setNewList} label="New task list" options={lists} />
               <button className="add-button" type="submit" aria-label="Add task" disabled={!title.trim()}>
                 <Plus size={22} aria-hidden="true" />
               </button>
