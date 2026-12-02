@@ -293,6 +293,15 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
   background: linear-gradient(160deg, #837ff0, #5651cc);
 }
 .task-label input:checked + .checkbox svg { visibility: visible; }
+.task-content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
 .task-title { font-weight: 590; line-height: 1.37; overflow-wrap: anywhere; }
 .done .task-title { color: #5f6887; text-decoration: line-through; }
 .task-tag { padding: 4px 9px; border-radius: 100px; font-size: 13px; font-weight: 650; white-space: nowrap; }
@@ -312,6 +321,8 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 }
 .task-action:hover:not(:disabled) { color: var(--accent); background: #a29ced26; }
 .task-action:disabled { opacity: .5; }
+.pin-button[aria-pressed="true"] { color: var(--accent); background: #a29ced26; }
+.pin-button[aria-pressed="true"] svg { fill: currentColor; }
 .delete-button:hover:not(:disabled) { color: #a32350; background: #f9e5ed; }
 .task-editor {
   display: flex;
@@ -474,7 +485,7 @@ h2 { font-size: 20px; line-height: 1.2; font-weight: 720; letter-spacing: -.4px;
 :where([data-theme="dark"]) .segments button,
 :where([data-theme="dark"]) .list-count,
 :where([data-theme="dark"]) .done .task-title,
-:where([data-theme="dark"]) .task-action { color: var(--muted); }
+:where([data-theme="dark"]) .task-action:not([aria-pressed="true"]) { color: var(--muted); }
 :where([data-theme="dark"]) .date svg,
 :where([data-theme="dark"]) .theme-toggle,
 :where([data-theme="dark"]) .category-trigger svg,

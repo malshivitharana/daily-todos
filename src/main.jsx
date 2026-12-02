@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import {
   BriefcaseBusiness, CalendarDays, Check, ChevronDown, CircleCheck,
-  List, Moon, Pencil, Plus, Search, Sun, Trash2, UserRound, X,
+  List, Moon, Pencil, Pin, Plus, Search, Sun, Trash2, UserRound, X,
 } from 'lucide-react';
 import './styles.css';
 
@@ -284,7 +284,7 @@ function App() {
     (selectedList === 'All lists' || task.list === selectedList) &&
     (status === 'All' || task.done === (status === 'Completed')) &&
     task.title.toLocaleLowerCase().includes(searchTerm)
-  );
+  ).sort((first, second) => Number(second.pinned === true) - Number(first.pinned === true));
 
   function setTasks(update) {
     setTaskState(previous => ({ ...previous, tasks: update(previous.tasks) }));
@@ -343,6 +343,12 @@ function App() {
 
   function updateTask(id, changes) {
     setTasks(previous => previous.map(task => task.id === id ? { ...task, ...changes } : task));
+  }
+
+  function togglePin(id) {
+    animateUpdate(() => {
+      setTasks(previous => previous.map(task => task.id === id ? { ...task, pinned: !task.pinned } : task));
+    }, 'task-list');
   }
 
   function finishEditing(id, changes) {
@@ -438,12 +444,20 @@ function App() {
                       <>
                         <label className="task-label">
                           <input type="checkbox" checked={task.done}
+                            aria-label={task.title}
                             onChange={event => updateTask(task.id, { done: event.target.checked })} />
                           <span className="checkbox" aria-hidden="true"><Check size={15} strokeWidth={2.7} /></span>
-                          <span className="task-title">{task.title}</span>
+                          <span className="task-content">
+                            <span className="task-title">{task.title}</span>
+                            <span className={`task-tag ${task.list.toLowerCase()}`}>{task.list}</span>
+                          </span>
                         </label>
-                        <span className={`task-tag ${task.list.toLowerCase()}`}>{task.list}</span>
                         <div className="task-actions">
+                          <button className="task-action pin-button" type="button"
+                            aria-label={`Pin ${task.title}`} aria-pressed={task.pinned === true}
+                            title={task.pinned ? 'Unpin task' : 'Pin task'} onClick={() => togglePin(task.id)}>
+                            <Pin size={16} aria-hidden="true" />
+                          </button>
                           <button className="task-action" type="button" id={`edit-task-${task.id}`}
                             aria-label={`Edit ${task.title}`} onClick={() => setEditingId(task.id)}>
                             <Pencil size={16} aria-hidden="true" />
